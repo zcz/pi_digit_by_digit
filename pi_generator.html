@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pi Digit Generator</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 10px;
+            background-color: #f5f5f5;
+            min-height: 100vh;
+        }
+        .container {
+            background-color: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin: 0 0 15px 0;
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        /* Pi Display */
+        #pi-display {
+            font-family: 'Courier New', monospace;
+            font-size: 16px;
+            line-height: 1.4;
+            background-color: #fafafa;
+            padding: 15px;
+            border-radius: 8px;
+            min-height: 150px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            scroll-behavior: smooth;
+        }
+        .pi-line {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 0;
+        }
+        .line-number {
+            color: #999;
+            user-select: none;
+            min-width: 60px;
+            text-align: right;
+            flex-shrink: 0;
+            font-size: 13px;
+        }
+        .line-content {
+            word-wrap: break-word;
+            flex: 1;
+        }
+        .latest-digit {
+            color: #ff6b6b;
+            font-weight: bold;
+            animation: highlight 0.5s ease-in-out;
+        }
+        @keyframes highlight {
+            0% { background-color: #ffeb3b; }
+            100% { background-color: transparent; }
+        }
+
+        /* Compact Control Panel */
+        .control-panel {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .button-group {
+            display: flex;
+            gap: 8px;
+        }
+        button {
+            padding: 8px 16px;
+            font-size: 14px;
+            cursor: pointer;
+            border: none;
+            border-radius: 6px;
+            background-color: #667eea;
+            color: white;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+        button:hover:not(:disabled) {
+            background-color: #5568d3;
+            transform: translateY(-1px);
+        }
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        button.secondary {
+            background-color: #6c757d;
+        }
+        button.secondary:hover:not(:disabled) {
+            background-color: #5a6268;
+        }
+
+        /* Speed Control */
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+        }
+        .speed-control input[type="range"] {
+            width: 120px;
+        }
+        .speed-control label {
+            color: #666;
+        }
+
+        /* Compact Metrics Grid */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .metric-card {
+            background: linear-gradient(135deg, #667eea15, #764ba215);
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+        }
+        .metric-label {
+            font-size: 11px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        .metric-value {
+            font-family: 'Courier New', monospace;
+            color: #333;
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        /* Collapsible Help Section */
+        .help-section {
+            margin-top: 15px;
+            border-top: 1px solid #e0e0e0;
+            padding-top: 10px;
+        }
+        .help-toggle {
+            background: none;
+            color: #667eea;
+            padding: 6px 12px;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin: 0 auto;
+        }
+        .help-toggle:hover {
+            background-color: #f0f0f0;
+        }
+        .help-content {
+            display: none;
+            margin-top: 10px;
+            padding: 12px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            font-size: 12px;
+        }
+        .help-content.expanded {
+            display: block;
+        }
+        .shortcuts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 8px;
+        }
+        .shortcut {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .key {
+            background-color: white;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            font-size: 11px;
+            min-width: 24px;
+            text-align: center;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+        .description {
+            color: #666;
+            font-size: 12px;
+        }
+
+        /* Test Results */
+        #testResults {
+            margin-top: 15px;
+            padding: 12px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            display: none;
+        }
+        #testResults h3 {
+            margin-top: 0;
+            font-size: 14px;
+            color: #333;
+        }
+        #testOutput {
+            white-space: pre-wrap;
+            font-size: 12px;
+            font-family: 'Courier New', monospace;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .control-panel {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .button-group {
+                justify-content: center;
+            }
+            .speed-control {
+                justify-content: center;
+            }
+            #pi-display {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Pi Digit Generator</h1>
+
+        <div id="pi-display"><div class="pi-line"><span class="line-number">1</span><span class="line-content">3.14</span></div></div>
+
+        <div class="control-panel">
+            <div class="button-group">
+                <button id="startBtn" onclick="startGeneration()">▶ Start</button>
+                <button id="pauseBtn" onclick="pauseGeneration()" disabled>⏸ Pause</button>
+                <button id="resetBtn" onclick="resetGeneration()" class="secondary">↻ Reset</button>
+            </div>
+            <div class="speed-control">
+                <label for="speedRange">Speed:</label>
+                <input type="range" id="speedRange" min="0.1" max="100" step="0.1" value="10" oninput="updateSpeed(this.value)">
+                <span id="speedValue">10</span>ms
+            </div>
+            <button onclick="runTest()" class="secondary">✓ Test</button>
+        </div>
+
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-label">Digits</div>
+                <div class="metric-value" id="digitCount">3</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Expected Speed</div>
+                <div class="metric-value" id="expectedSpeed">1000 d/s</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Actual Speed</div>
+                <div class="metric-value" id="actualSpeed">0 d/s</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Memory</div>
+                <div class="metric-value" id="memoryUsage">N/A</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">CPU</div>
+                <div class="metric-value" id="cpuUsage">0%</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Runtime</div>
+                <div class="metric-value" id="runtime">0s</div>
+            </div>
+        </div>
+
+        <div id="testResults">
+            <h3>Test Results:</h3>
+            <pre id="testOutput"></pre>
+        </div>
+
+        <div class="help-section">
+            <button class="help-toggle" onclick="toggleHelp()">
+                <span id="helpIcon">▼</span> Keyboard Shortcuts
+            </button>
+            <div class="help-content" id="helpContent">
+                <div class="shortcuts-grid">
+                    <div class="shortcut">
+                        <span class="key">Space</span>
+                        <span class="description">Start/Pause</span>
+                    </div>
+                    <div class="shortcut">
+                        <span class="key">R</span>
+                        <span class="description">Reset</span>
+                    </div>
+                    <div class="shortcut">
+                        <span class="key">T</span>
+                        <span class="description">Run Test</span>
+                    </div>
+                    <div class="shortcut">
+                        <span class="key">?</span>
+                        <span class="description">Toggle Help</span>
+                    </div>
+                    <div class="shortcut">
+                        <span class="key">↑</span>
+                        <span class="description">Speed up</span>
+                    </div>
+                    <div class="shortcut">
+                        <span class="key">↓</span>
+                        <span class="description">Slow down</span>
+                    </div>
+                    <div class="shortcut">
+                        <span class="key">1-9</span>
+                        <span class="description">Speed presets</span>
+                    </div>
+                </div>
+                <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #e0e0e0; font-size: 11px; color: #999;">
+                    <strong>Speed Presets:</strong> 1=0.1ms, 2=0.5ms, 3=1ms, 4=2ms, 5=5ms, 6=10ms, 7=20ms, 8=50ms, 9=100ms
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Pi generator using Machin's formula with BigInt for arbitrary precision
+        // Pi = 16*arctan(1/5) - 4*arctan(1/239)
+        class PiGenerator {
+            constructor() {
+                this.piString = "";
+                this.currentIndex = 0;
+                this.computed = false;
+            }
+
+            reset() {
+                this.piString = "";
+                this.currentIndex = 0;
+                this.computed = false;
+            }
+
+            // Compute arctan(1/x) using Taylor series with arbitrary precision
+            arctan(x, numDigits) {
+                const unity = 10n ** BigInt(numDigits + 10);
+                const xBI = BigInt(x);
+
+                let sum = unity / xBI;
+                let xSquared = xBI * xBI;
+                let term = unity / xBI;
+                let divisor = 1n;
+
+                for (let i = 0; i < numDigits * 2; i++) {
+                    divisor += 2n;
+                    term = term / xSquared;
+                    let nextTerm = term / divisor;
+
+                    if (nextTerm === 0n) break;
+
+                    if (i % 2 === 0) {
+                        sum -= nextTerm;
+                    } else {
+                        sum += nextTerm;
+                    }
+                }
+
+                return sum;
+            }
+
+            // Compute pi to n digits using Machin's formula
+            computePi(numDigits) {
+                if (this.computed) return;
+
+                const unity = 10n ** BigInt(numDigits + 10);
+
+                // Pi = 16*arctan(1/5) - 4*arctan(1/239)
+                const arctan5 = this.arctan(5, numDigits);
+                const arctan239 = this.arctan(239, numDigits);
+
+                const pi = (16n * arctan5 - 4n * arctan239) / (10n ** 10n);
+
+                this.piString = pi.toString();
+
+                // Insert decimal point after first digit
+                if (this.piString.length > 1) {
+                    this.piString = this.piString[0] + '.' + this.piString.substring(1);
+                }
+
+                this.computed = true;
+            }
+
+            nextDigit() {
+                // Compute more digits if needed
+                if (this.currentIndex >= this.piString.length) {
+                    const newSize = Math.max(10000, this.currentIndex + 1000);
+                    this.computed = false;
+                    this.computePi(newSize);
+                }
+
+                let char = this.piString[this.currentIndex];
+                this.currentIndex++;
+
+                // Skip decimal point
+                if (char === '.') {
+                    if (this.currentIndex < this.piString.length) {
+                        char = this.piString[this.currentIndex];
+                        this.currentIndex++;
+                    }
+                }
+
+                return char === '.' ? null : parseInt(char);
+            }
+
+            getDigits() {
+                let digits = [];
+                for (let i = 0; i < this.currentIndex; i++) {
+                    let char = this.piString[i];
+                    if (char !== '.') {
+                        digits.push(parseInt(char));
+                    }
+                }
+                return digits;
+            }
+        }
+
+        let piGen = new PiGenerator();
+        let intervalId = null;
+        let displayUpdateIntervalId = null;
+        let isPaused = true;
+        let currentSpeed = 10; // milliseconds per digit
+        let digitCount = 3;
+
+        // Performance tracking variables
+        let metricsIntervalId = null;
+        let startTime = null;
+        let totalRuntime = 0;
+        let lastDigitCount = 3;
+        let lastSpeedCheck = null;
+        let digitsGenerated = 0;
+        let cpuUsageHistory = [];
+        let lastFrameTime = performance.now();
+
+        // Display update tracking
+        let lastRenderedCount = 3; // Track how many digits we've already rendered
+        let needsDisplayUpdate = false;
+
+        let charsPerLine = 150; // Characters per line (will be calculated dynamically)
+
+        function calculateCharsPerLine() {
+            const display = document.getElementById('pi-display');
+            const lineNumber = document.querySelector('.line-number');
+
+            // Get actual width available for content
+            const displayWidth = display.clientWidth - 30; // minus padding
+            const lineNumberWidth = lineNumber ? lineNumber.offsetWidth + 10 : 70; // line number + gap
+            const contentWidth = displayWidth - lineNumberWidth;
+
+            // Calculate based on font size (16px Courier New, approximately 9.6px per character)
+            const charWidth = 9.6;
+            const calculatedChars = Math.floor(contentWidth / charWidth);
+
+            return Math.max(50, calculatedChars); // minimum 50 chars
+        }
+
+        function updateDisplayHeight() {
+            const display = document.getElementById('pi-display');
+            const container = document.querySelector('.container');
+            const helpContent = document.getElementById('helpContent');
+            const isHelpExpanded = helpContent.classList.contains('expanded');
+
+            // Calculate available height
+            const viewportHeight = window.innerHeight;
+            const containerTop = container.getBoundingClientRect().top;
+            const displayTop = display.getBoundingClientRect().top;
+
+            // Space needed for controls, metrics, and help section
+            const controlsHeight = 50; // control panel
+            const metricsHeight = 120; // metrics grid
+            const helpSectionHeight = isHelpExpanded ? 200 : 50; // help section
+            const padding = 60; // bottom padding
+
+            const availableHeight = viewportHeight - displayTop - controlsHeight - metricsHeight - helpSectionHeight - padding;
+            const maxHeight = Math.max(200, availableHeight);
+
+            display.style.maxHeight = maxHeight + 'px';
+        }
+
+        function reformatDisplay() {
+            // Recalculate characters per line
+            charsPerLine = calculateCharsPerLine();
+
+            // Reformat the display if we have digits
+            if (digitCount > 3) {
+                let allDigits = piGen.getDigits();
+                let displayElement = document.getElementById('pi-display');
+                displayElement.innerHTML = formatPiDisplay(allDigits);
+                lastRenderedCount = digitCount; // Update tracking after full reformat
+                needsDisplayUpdate = false;
+            }
+        }
+
+        function formatPiDisplay(digits) {
+            if (digits.length <= 3) {
+                return '<div class="pi-line"><span class="line-number">1</span><span class="line-content">3.14</span></div>';
+            }
+
+            let html = '';
+            let piString = digits.join('');
+
+            // First line with "3."
+            let firstLine = '3.';
+            let charsInFirstLine = Math.min(charsPerLine - 2, piString.length - 1);
+
+            for (let i = 1; i <= charsInFirstLine; i++) {
+                if (i === digits.length - 1) {
+                    firstLine += `<span class="latest-digit">${digits[i]}</span>`;
+                } else {
+                    firstLine += digits[i];
+                }
+            }
+
+            html += `<div class="pi-line"><span class="line-number">1</span><span class="line-content">${firstLine}</span></div>`;
+
+            // Subsequent lines
+            let digitPos = charsInFirstLine + 1; // Starting position of next line
+            for (let i = charsInFirstLine + 1; i < digits.length; i += charsPerLine) {
+                let lineContent = '';
+                for (let j = i; j < Math.min(i + charsPerLine, digits.length); j++) {
+                    if (j === digits.length - 1) {
+                        lineContent += `<span class="latest-digit">${digits[j]}</span>`;
+                    } else {
+                        lineContent += digits[j];
+                    }
+                }
+                html += `<div class="pi-line"><span class="line-number">${digitPos}</span><span class="line-content">${lineContent}</span></div>`;
+                digitPos += charsPerLine;
+            }
+
+            return html;
+        }
+
+        function updateMetrics() {
+            const now = performance.now();
+
+            // Update actual speed (digits per second)
+            if (lastSpeedCheck) {
+                const timeDiff = (now - lastSpeedCheck) / 1000; // Convert to seconds
+                const digitDiff = digitCount - lastDigitCount;
+                if (timeDiff > 0) {
+                    const actualSpeed = (digitDiff / timeDiff).toFixed(1);
+                    document.getElementById('actualSpeed').textContent = `${actualSpeed} d/s`;
+                }
+            }
+            lastSpeedCheck = now;
+            lastDigitCount = digitCount;
+
+            // Update memory usage
+            if (performance.memory) {
+                const usedMemory = (performance.memory.usedJSHeapSize / 1024 / 1024).toFixed(1);
+                document.getElementById('memoryUsage').textContent = `${usedMemory} MB`;
+            } else {
+                document.getElementById('memoryUsage').textContent = 'N/A';
+            }
+
+            // Update CPU usage estimate (based on frame timing)
+            const frameTime = now - lastFrameTime;
+            lastFrameTime = now;
+            const targetFrameTime = 16.67; // 60 FPS
+            const cpuEstimate = Math.min(100, Math.max(0, (frameTime / targetFrameTime) * 100));
+            cpuUsageHistory.push(cpuEstimate);
+            if (cpuUsageHistory.length > 10) cpuUsageHistory.shift();
+            const avgCpu = cpuUsageHistory.reduce((a, b) => a + b, 0) / cpuUsageHistory.length;
+            document.getElementById('cpuUsage').textContent = `${avgCpu.toFixed(0)}%`;
+
+            // Update runtime
+            if (startTime && !isPaused) {
+                totalRuntime = (now - startTime) / 1000;
+                const minutes = Math.floor(totalRuntime / 60);
+                const seconds = (totalRuntime % 60).toFixed(0);
+                if (minutes > 0) {
+                    document.getElementById('runtime').textContent = `${minutes}m ${seconds}s`;
+                } else {
+                    document.getElementById('runtime').textContent = `${seconds}s`;
+                }
+            }
+        }
+
+        function toggleHelp() {
+            const helpContent = document.getElementById('helpContent');
+            const helpIcon = document.getElementById('helpIcon');
+            if (helpContent.classList.contains('expanded')) {
+                helpContent.classList.remove('expanded');
+                helpIcon.textContent = '▼';
+            } else {
+                helpContent.classList.add('expanded');
+                helpIcon.textContent = '▲';
+            }
+            // Recalculate display height after toggle
+            setTimeout(updateDisplayHeight, 100);
+        }
+
+        function generateNextDigit() {
+            const computeStart = performance.now();
+
+            // Calculate how many digits to generate per call
+            // For speeds < 4ms, we need to generate multiple digits per interval
+            const digitsPerCall = currentSpeed < 4 ? Math.ceil(4 / currentSpeed) : 1;
+
+            try {
+                for (let i = 0; i < digitsPerCall; i++) {
+                    let digit = piGen.nextDigit();
+                    if (digit !== null) {
+                        digitCount++;
+                        needsDisplayUpdate = true;
+                    } else {
+                        break;
+                    }
+                }
+                document.getElementById('digitCount').textContent = digitCount;
+            } catch (error) {
+                console.error('Error generating digit:', error);
+                pauseGeneration();
+                alert('An error occurred. This might be due to memory limitations.');
+            }
+            const computeEnd = performance.now();
+
+            // Track computation time for CPU usage estimation
+            const computeTime = computeEnd - computeStart;
+            if (computeTime > 0) {
+                const cpuPercent = Math.min(100, (computeTime / (currentSpeed * digitsPerCall)) * 100);
+                cpuUsageHistory.push(cpuPercent);
+                if (cpuUsageHistory.length > 20) cpuUsageHistory.shift();
+            }
+        }
+
+        function getLineInfo(digitIndex) {
+            // Calculate which line a digit index falls on
+            // First line has "3." + (charsPerLine - 2) digits
+            const firstLineCapacity = charsPerLine - 2 + 1; // +1 for the "3" before decimal
+
+            if (digitIndex <= firstLineCapacity) {
+                return { lineNumber: 1, lineStart: 1 };
+            }
+
+            // Subsequent lines
+            const digitsPastFirstLine = digitIndex - firstLineCapacity;
+            const additionalLines = Math.floor(digitsPastFirstLine / charsPerLine);
+            const lineStart = firstLineCapacity + (additionalLines * charsPerLine);
+
+            return { lineNumber: lineStart, lineStart: lineStart };
+        }
+
+        function incrementalUpdateDisplay() {
+            if (!needsDisplayUpdate || lastRenderedCount >= digitCount) {
+                return;
+            }
+
+            const allDigits = piGen.getDigits();
+            const displayElement = document.getElementById('pi-display');
+
+            // Just do a full update every 100ms - simpler and more reliable
+            displayElement.innerHTML = formatPiDisplay(allDigits);
+            lastRenderedCount = digitCount;
+            needsDisplayUpdate = false;
+
+            // Auto-scroll to show the latest digit
+            displayElement.scrollTop = displayElement.scrollHeight;
+        }
+
+        function startGeneration() {
+            if (isPaused) {
+                isPaused = false;
+                document.getElementById('startBtn').disabled = true;
+                document.getElementById('pauseBtn').disabled = false;
+
+                // Initialize tracking if first start
+                if (!startTime) {
+                    startTime = performance.now();
+                    lastSpeedCheck = performance.now();
+                }
+
+                // Start digit generation (use max of currentSpeed or 4ms)
+                const intervalTime = Math.max(4, currentSpeed);
+                intervalId = setInterval(generateNextDigit, intervalTime);
+
+                // Start display update interval (every 100ms)
+                if (!displayUpdateIntervalId) {
+                    displayUpdateIntervalId = setInterval(incrementalUpdateDisplay, 100);
+                }
+
+                // Start metrics update interval (update every 500ms)
+                if (!metricsIntervalId) {
+                    metricsIntervalId = setInterval(updateMetrics, 500);
+                }
+            }
+        }
+
+        function pauseGeneration() {
+            if (!isPaused) {
+                isPaused = true;
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('pauseBtn').disabled = true;
+
+                if (intervalId) {
+                    clearInterval(intervalId);
+                    intervalId = null;
+                }
+
+                // Do a final display update to show all generated digits
+                incrementalUpdateDisplay();
+
+                // Stop display updates but keep metrics running
+                if (displayUpdateIntervalId) {
+                    clearInterval(displayUpdateIntervalId);
+                    displayUpdateIntervalId = null;
+                }
+            }
+        }
+
+        function resetGeneration() {
+            pauseGeneration();
+            piGen.reset();
+            digitCount = 3;
+            let displayElement = document.getElementById('pi-display');
+            displayElement.innerHTML = '<div class="pi-line"><span class="line-number">1</span><span class="line-content">3.14</span></div>';
+            document.getElementById('digitCount').textContent = digitCount;
+
+            // Scroll back to top on reset
+            displayElement.scrollTop = 0;
+
+            // Reset display tracking
+            lastRenderedCount = 3;
+            needsDisplayUpdate = false;
+
+            // Reset metrics tracking
+            if (metricsIntervalId) {
+                clearInterval(metricsIntervalId);
+                metricsIntervalId = null;
+            }
+            if (displayUpdateIntervalId) {
+                clearInterval(displayUpdateIntervalId);
+                displayUpdateIntervalId = null;
+            }
+            startTime = null;
+            totalRuntime = 0;
+            lastDigitCount = 3;
+            lastSpeedCheck = null;
+            cpuUsageHistory = [];
+            document.getElementById('actualSpeed').textContent = '0 d/s';
+            document.getElementById('cpuUsage').textContent = '0%';
+            document.getElementById('runtime').textContent = '0s';
+        }
+
+        function updateSpeed(value) {
+            currentSpeed = parseFloat(value);
+            document.getElementById('speedValue').textContent = value;
+            document.getElementById('speedRange').value = value;
+
+            // Update expected speed metric
+            const expectedSpeed = (1000 / currentSpeed).toFixed(1);
+            document.getElementById('expectedSpeed').textContent = `${expectedSpeed} d/s`;
+
+            // If currently running, restart with new speed
+            if (!isPaused) {
+                clearInterval(intervalId);
+                // Use maximum of currentSpeed or 4 (browser minimum)
+                const intervalTime = Math.max(4, currentSpeed);
+                intervalId = setInterval(generateNextDigit, intervalTime);
+            }
+        }
+
+        function setSpeed(speed) {
+            updateSpeed(speed);
+        }
+
+        // Known pi digits for verification (first 1000 digits)
+        const knownPi = "3.1415926535897932384626433832795028841971693993751058209749445923078164062862089986280348253421170679821480865132823066470938446095505822317253594081284811174502841027019385211055596446229489549303819644288109756659334461284756482337867831652712019091456485669234603486104543266482133936072602491412737245870066063155881748815209209628292540917153643678925903600113305305488204665213841469519415116094330572703657595919530921861173819326117931051185480744623799627495673518857527248912279381830119491298336733624406566430860213949463952247371907021798609437027705392171762931767523846748184676694051320005681271452635608277857713427577896091736371787214684409012249534301465495853710507922796892589235420199561121290219608640344181598136297747713099605187072113499999983729780499510597317328160963185950244594553469083026425223082533446850352619311881710100031378387528865875332083814206171776691473035982534904287554687311595628638823537875937519577818577805321712268066130019278766111959092164201989";
+
+        function runTest() {
+            // Reset and generate first 200 digits
+            const testGen = new PiGenerator();
+            let testDigits = [];
+            let testCount = 200;
+
+            document.getElementById('testResults').style.display = 'block';
+            document.getElementById('testOutput').textContent = 'Running test...\n';
+
+            try {
+                for (let i = 0; i < testCount; i++) {
+                    let digit = testGen.nextDigit();
+                    if (digit !== null) {
+                        testDigits.push(digit);
+                    }
+                }
+
+                // Format generated pi
+                let generatedPi = testDigits[0] + '.' + testDigits.slice(1).join('');
+                let expectedPi = knownPi.substring(0, testCount + 1);
+
+                let output = `Generated ${testCount} digits:\n`;
+                output += `Generated: ${generatedPi}\n\n`;
+                output += `Expected:  ${expectedPi}\n\n`;
+
+                // Find first mismatch
+                let mismatchIndex = -1;
+                for (let i = 0; i < generatedPi.length; i++) {
+                    if (generatedPi[i] !== expectedPi[i]) {
+                        mismatchIndex = i;
+                        break;
+                    }
+                }
+
+                if (mismatchIndex === -1) {
+                    output += `✓ TEST PASSED: All ${testCount} digits match!\n`;
+                    output += `The algorithm is working correctly.`;
+                    document.getElementById('testOutput').style.color = 'green';
+                } else {
+                    output += `✗ TEST FAILED: Mismatch at position ${mismatchIndex}\n`;
+                    output += `Expected: '${expectedPi[mismatchIndex]}' but got '${generatedPi[mismatchIndex]}'\n`;
+                    output += `Digits correct up to position: ${mismatchIndex}`;
+                    document.getElementById('testOutput').style.color = 'red';
+                }
+
+                document.getElementById('testOutput').textContent = output;
+
+            } catch (error) {
+                document.getElementById('testOutput').textContent = `Error during test: ${error.message}`;
+                document.getElementById('testOutput').style.color = 'red';
+            }
+        }
+
+        // Keyboard controls
+        document.addEventListener('keydown', function(event) {
+            // Ignore if user is typing in an input field
+            if (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA') {
+                return;
+            }
+
+            switch(event.key.toLowerCase()) {
+                case ' ': // Space - Start/Pause
+                    event.preventDefault(); // Prevent page scroll
+                    if (isPaused) {
+                        startGeneration();
+                    } else {
+                        pauseGeneration();
+                    }
+                    break;
+
+                case 'r': // R - Reset
+                    event.preventDefault();
+                    resetGeneration();
+                    break;
+
+                case 't': // T - Run Test
+                    event.preventDefault();
+                    runTest();
+                    break;
+
+                case '?': // ? - Toggle Help
+                    event.preventDefault();
+                    toggleHelp();
+                    break;
+
+                case 'arrowup': // Arrow Up - Speed up (decrease time)
+                    event.preventDefault();
+                    const speedPresets = [0.1, 0.5, 1, 2, 5, 10, 20, 50, 100];
+                    let currentIndex = speedPresets.findIndex(s => s >= currentSpeed);
+                    if (currentIndex === -1) currentIndex = speedPresets.length - 1;
+                    let newIndex = Math.max(0, currentIndex - 1);
+                    setSpeed(speedPresets[newIndex]);
+                    break;
+
+                case 'arrowdown': // Arrow Down - Slow down (increase time)
+                    event.preventDefault();
+                    const speedPresetsDown = [0.1, 0.5, 1, 2, 5, 10, 20, 50, 100];
+                    let currentIndexDown = speedPresetsDown.findIndex(s => s > currentSpeed);
+                    if (currentIndexDown === -1) currentIndexDown = speedPresetsDown.length;
+                    let newIndexDown = Math.min(speedPresetsDown.length - 1, currentIndexDown);
+                    setSpeed(speedPresetsDown[newIndexDown]);
+                    break;
+
+                case '1': // Speed presets
+                    event.preventDefault();
+                    setSpeed(0.1);
+                    break;
+
+                case '2':
+                    event.preventDefault();
+                    setSpeed(0.5);
+                    break;
+
+                case '3':
+                    event.preventDefault();
+                    setSpeed(1);
+                    break;
+
+                case '4':
+                    event.preventDefault();
+                    setSpeed(2);
+                    break;
+
+                case '5':
+                    event.preventDefault();
+                    setSpeed(5);
+                    break;
+
+                case '6':
+                    event.preventDefault();
+                    setSpeed(10);
+                    break;
+
+                case '7':
+                    event.preventDefault();
+                    setSpeed(20);
+                    break;
+
+                case '8':
+                    event.preventDefault();
+                    setSpeed(50);
+                    break;
+
+                case '9':
+                    event.preventDefault();
+                    setSpeed(100);
+                    break;
+            }
+        });
+
+        // Initialize display dimensions and add resize listener
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('Keyboard controls enabled! Press Space to start/pause.');
+
+            // Initial calculation
+            charsPerLine = calculateCharsPerLine();
+            updateDisplayHeight();
+
+            // Initialize expected speed display
+            const expectedSpeed = (1000 / currentSpeed).toFixed(1);
+            document.getElementById('expectedSpeed').textContent = `${expectedSpeed} d/s`;
+
+            // Update on window resize
+            let resizeTimeout;
+            window.addEventListener('resize', function() {
+                clearTimeout(resizeTimeout);
+                resizeTimeout = setTimeout(function() {
+                    updateDisplayHeight();
+                    reformatDisplay();
+                }, 250);
+            });
+        });
+    </script>
+</body>
+</html>
